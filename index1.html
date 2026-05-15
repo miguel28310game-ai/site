@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="pt-br" data-theme="light" data-accent="green">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Terminal Avançado - Multi-Salas Dinâmico</title>
+    
+    <style>
+        /* --- CSS: VARIÁVEIS E CORES FUTURISTAS --- */
+        :root {
+            --bg-color: #0a0f1d; 
+            --card-bg: rgba(15, 23, 42, 0.6);
+            --text-color: #f1f5f9;
+            --accent-color: #00ff66; 
+            --accent-glow: rgba(0, 255, 102, 0.4);
+            --border-color: rgba(0, 255, 102, 0.2);
+            --transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        [data-theme="dark"] {
+            --bg-color: #030712; 
+            --card-bg: rgba(3, 7, 18, 0.7);
+            --text-color: #f8fafc;
+            --border-color: rgba(255, 255, 255, 0.05);
+        }
+
+        [data-accent="green"] { --accent-color: #00ff66; --accent-glow: rgba(0, 255, 102, 0.3); }
+        [data-accent="red"] { --accent-color: #ff0055; --accent-glow: rgba(255, 0, 85, 0.3); }
+        [data-accent="blue"] { --accent-color: #00f0ff; --accent-glow: rgba(0, 240, 255, 0.3); }
+
+        /* --- ESTILOS GERAIS --- */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            letter-spacing: 0.5px;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            transition: background-color 0.5s, color 0.5s;
+            overflow-x: hidden;
+            min-height: 100vh;
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(0, 240, 255, 0.05) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, var(--accent-glow) 0px, transparent 50%);
+            background-attachment: fixed;
+        }
+
+        /* --- PORTAL DE ACESSO --- */
+        .intro-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: #030712;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+            transition: transform 1s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.8s ease;
+            padding: 20px;
+        }
+
+        .intro-overlay.unlocked {
+            transform: translateY(-100%);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .intro-text {
+            color: var(--accent-color);
+            font-size: 2.5rem;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 10px;
+            text-shadow: 0 0 20px var(--accent-glow);
+            margin-bottom: 40px;
+            text-align: center;
+        }
+
+        .intro-text.loading-active {
+            animation: glitchText 0.5s ease-in-out infinite alternate;
+        }
+
+        @keyframes glitchText {
+            0% { transform: scale(0.95); opacity: 0.8; text-shadow: 2px 0 #ff0055, -2px 0 #00f0ff; }
+            100% { transform: scale(1); opacity: 1; text-shadow: -2px 0 #ff0055, 2px 0 #00f0ff; }
+        }
+
+        .menu-auth-container {
+            display: flex;
+            gap: 20px;
+            max-width: 500px;
+            width: 100%;
+        }
+
+        .menu-auth-container button {
+            flex: 1;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            color: #fff;
+            font-size: 1.1rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .menu-auth-container button:hover {
+            border-color: var(--accent-color);
+            color: var(--accent-color);
+            box-shadow: 0 0 20px var(--accent-glow);
+            transform: translateY(-5px);
+        }
+
+        .auth-box {
+            display: none;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            padding: 45px 35px;
+            border-radius: 16px;
+            width: 100%;
+            max-width: 420px;
+        }
+
+        .auth-box h3 {
+            font-size: 1.3rem;
+            text-transform: uppercase;
+            margin-bottom: 25px;
+            color: #fff;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            padding-bottom: 10px;
+        }
+
+        .auth-box input {
+            width: 100%;
+            padding: 14px;
+            margin-bottom: 20px;
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            color: #fff;
+            font-size: 1rem;
+        }
+
+        .auth-box input:focus { outline: none; border-color: var(--accent-color); }
+
+        .auth-action-btn {
+            width: 100%;
+            padding: 14px;
+            background: transparent;
+            border: 1px solid var(--accent-color);
+            border-radius: 8px;
+            color: var(--accent-color);
+            font-weight: bold;
+            text-transform: uppercase;
+            cursor: pointer;
+            margin-bottom: 15px;
+        }
+
+        .auth-action-btn:hover { background: var(--accent-color); color: #000; }
+
+        .back-btn {
+            width: 100%; background: transparent; border: none; color: #64748b;
+            cursor: pointer; text-transform: uppercase; font-size: 0.85rem; font-weight: bold;
+        }
+
+        .auth-msg { font-size: 0.85rem; margin-top: -15px; margin-bottom: 15px; min-height: 18px; font-weight: bold; }
+
+        /* --- PAINEL DE CONFIGURAÇÕES --- */
+        .config-toggle {
+            position: fixed;
+            top: 25px; right: 25px; z-index: 1001;
+            width: 55px; height: 55px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            color: var(--accent-color);
+            cursor: pointer;
+            font-size: 1.5rem;
+            transition: var(--transition);
+        }
+
+        .config-panel {
+            position: fixed;
+            top: 0; right: -360px;
+            width: 350px; height: 100%;
+            background: rgba(10, 15, 30, 0.85);
+            backdrop-filter: blur(25px);
+            padding: 80px 25px;
+            box-shadow: -10px 0 40px rgba(0,0,0,0.6);
+            z-index: 1000;
+            border-left: 1px solid rgba(255, 255, 255, 0.05);
+            transition: var(--transition);
+            overflow-y: auto;
+        }
+
+        .config-panel.active { right: 0; }
+        .config-panel h3 { font-size: 1.2rem; text-transform: uppercase; margin-bottom: 25px; color: #fff; border-bottom: 2px solid var(--accent-color); padding-bottom: 8px; }
+
+        .profile-section { display: flex; flex-direction: column; align-items: center; margin-bottom: 30px; padding-bottom: 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+        .profile-pic-container { position: relative; width: 90px; height: 90px; border-radius: 50%; border: 2px solid var(--accent-color); overflow: hidden; cursor: pointer; margin-bottom: 15px; }
+        .profile-pic-container img { width: 100%; height: 100%; object-fit: cover; }
+        .profile-pic-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.6); display: flex; justify-content: center; align-items: center; opacity: 0; transition: opacity 0.3s; font-size: 0.8rem; color: #fff; text-align: center; font-weight: bold; }
+        .profile-pic-container:hover .profile-pic-overlay { opacity: 1; }
+        .profile-input-group { width: 100%; margin-bottom: 10px; }
+        .profile-input-group input { width: 100%; padding: 10px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: #fff; }
+        .btn-save-profile { width: 100%; padding: 10px; background: var(--accent-color); color: #000; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; text-transform: uppercase; }
+        .btn-delete-account { width: 100%; padding: 10px; background: transparent; color: #ff4747; border: 1px solid #ff4747; border-radius: 6px; font-weight: bold; cursor: pointer; text-transform: uppercase; margin-top: 20px; }
+
+        .color-options { display: flex; gap: 15px; margin: 15px 0 30px 0; }
+        .color-dot { width: 35px; height: 35px; border-radius: 8px; cursor: pointer; border: 2px solid rgba(255,255,255,0.1); }
+        .green { background: #00ff66; } .red { background: #ff4747; } .blue { background: #00a8ff; }
+        #themeToggle { width: 100%; padding: 12px; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; background: rgba(255,255,255,0.02); color: #fff; font-weight: bold; cursor: pointer; }
+
+        /* --- SISTEMA DE ABAS (INTERFACES DAS SALAS CONTEÚDO) --- */
+        .main-wrapper { max-width: 1100px; margin: 0 auto; padding: 120px 20px 80px 20px; text-align: center; }
+        
+        .room-nav {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin: 40px 0;
+            flex-wrap: wrap;
+        }
+
+        .room-btn {
+            padding: 15px 30px;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            color: #94a3b8;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: var(--transition);
+        }
+
+        .room-btn.active, .room-btn:hover {
+            background: rgba(255, 255, 255, 0.07);
+            border-color: var(--accent-color);
+            color: var(--accent-color);
+            box-shadow: 0 0 15px var(--accent-glow);
+        }
+
+        .site-room {
+            display: none;
+            animation: slideUp 0.4s ease forwards;
+            text-align: left;
+        }
+
+        .site-room.active { display: block; }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .card-container { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 25px; }
+        .card {
+            background: var(--card-bg); backdrop-filter: blur(12px); padding: 30px; border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.05); border-top: 4px solid var(--accent-color);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3); margin-bottom: 20px;
+        }
+        .card h2 { font-size: 1.4rem; text-transform: uppercase; margin-bottom: 15px; color: var(--accent-color); }
+        .card p { line-height: 1.7; color: #cbd5e1; font-weight: 300; margin-bottom: 10px;}
+
+        /* --- BADGES DE ALERTA --- */
+        .match-badge {
+            display: inline-block; padding: 6px 12px; background: rgba(255, 71, 71, 0.2);
+            border: 1px solid #ff4747; color: #ff4747; border-radius: 6px; font-weight: bold; font-size: 0.85rem; margin-bottom: 15px;
+        }
+        .game-badge {
+            display: inline-block; padding: 6px 12px; background: rgba(0, 168, 255, 0.2);
+            border: 1px solid #00a8ff; color: #00a8ff; border-radius: 6px; font-weight: bold; font-size: 0.85rem; margin-bottom: 15px;
+        }
+
+        .update-btn {
+            background: transparent; border: 1px solid var(--accent-color); color: var(--accent-color);
+            padding: 10px 20px; border-radius: 6px; font-weight: bold; cursor: pointer; text-transform: uppercase; transition: var(--transition);
+        }
+        .update-btn:hover { background: var(--accent-color); color: #000; }
+    </style>
+</head>
+<body>
+
+    <!-- Portal de Acesso -->
+    <div class="intro-overlay" id="introOverlay">
+        <h1 class="intro-text" id="introTitle">Acesso Restrito</h1>
+        
+        <div class="menu-auth-container" id="authMenu">
+            <button onclick="mudarSalaAuth('login')">Acessar Sistema</button>
+            <button onclick="mudarSalaAuth('register')">Criar Nova Conta</button>
+        </div>
+
+        <div class="auth-box" id="registerRoom">
+            <h3>[01] Registrar Conta</h3>
+            <input type="text" id="regUser" placeholder="Definir Usuário">
+            <input type="password" id="regPass" placeholder="Definir Senha">
+            <div class="auth-msg" id="regMsg"></div>
+            <button class="auth-action-btn" onclick="registrarConta()">Confirmar Cadastro</button>
+            <button class="back-btn" onclick="mudarSalaAuth('menu')">← Voltar ao Menu</button>
+        </div>
+
+        <div class="auth-box" id="loginRoom">
+            <h3>[02] Sala de Autenticação</h3>
+            <input type="text" id="logUser" placeholder="Usuário">
+            <input type="password" id="logPass" placeholder="Senha">
+            <div class="auth-msg" id="logMsg"></div>
+            <button class="auth-action-btn" onclick="fazerLogin()">Autenticar</button>
+            <button class="back-btn" onclick="mudarSalaAuth('menu')">← Voltar ao Menu</button>
+        </div>
+    </div>
+
+    <!-- Botão de Configurações -->
+    <button class="config-toggle" id="configBtn">⚙️</button>
+    
+    <!-- Painel Lateral -->
+    <aside class="config-panel" id="configPanel">
+        <h3>Perfil</h3>
+        <div class="profile-section">
+            <div class="profile-pic-container" onclick="triggerFileSelect()">
+                <img id="profileDisplay" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%2364748b'><path d='M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z'/></svg>" alt="Foto de Perfil">
+                <div class="profile-pic-overlay">Alterar<br>Foto</div>
+            </div>
+            <input type="file" id="profileInput" accept="image/*" style="display: none;" onchange="uploadFoto(event)">
+            
+            <div class="profile-input-group">
+                <input type="text" id="profileNameInput" placeholder="Nome de exibição">
+            </div>
+            <button class="btn-save-profile" onclick="salvarPerfil()">Salvar Perfil</button>
+        </div>
+
+        <h3>Aparência</h3>
+        <button id="themeToggle">Alternar Modo</button>
+        <div class="color-options">
+            <div class="color-dot green" onclick="changeColor('green')"></div>
+            <div class="color-dot red" onclick="changeColor('red')"></div>
+            <div class="color-dot blue" onclick="changeColor('blue')"></div>
+        </div>
+
+        <h3>Segurança</h3>
+        <button class="btn-delete-account" onclick="apagarConta()">Apagar Minha Conta</button>
+    </aside>
+
+    <!-- ÁREA DE NAVEGAÇÃO DO SITE (SISTEMA DE SALAS) -->
+    <main class="main-wrapper">
+        <h1 style="font-size: 2.5rem; text-transform: uppercase; margin-bottom: 10px;">Painel de Controle</h1>
+        <p style="color: #64748b;">Alterne entre as salas temáticas do seu terminal seguro.</p>
+
+        <!-- Botões de Troca de Sala -->
+        <nav class="room-nav">
+            <button class="room-btn active" onclick="abrirSala('flamengo', this)">⚽ Sala Flamengo</button>
+            <button class="room-btn" onclick="abrirSala('rellseas', this)">🏴‍☠️ Sala Rell Seas</button>
+            <button class="room-btn" onclick="window.open('https://miguelpamplona-28.github.io/calculadora/calculadora.html', '_blank')">🧮 Calculadora</button>
+        </nav>
+
+        <!-- SALA 01: FLAMENGO -->
+        <section id="sala-flamengo" class="site-room active">
+            <div class="card">
+                <div class="match-badge">DADOS EM TEMPO REAL</div>
+                <h2>Monitoramento de Jogos do Flamengo</h2>
+                <p>Abaixo você confere o relatório dinâmico das últimas partidas e próximos confrontos do Mais Querido.</p>
+                <button class="update-btn" onclick="atualizarJogosFlamengo()">🔄 Atualizar Dados</button>
+            </div>
+
+            <div class="card-container">
+                <div class="card" style="border-top-color: #ff4747;">
+                    <h2>Próximo Confronto</h2>
+                    <p id="flamengo-proximo">Clique em "Atualizar Dados" para buscar as informações mais recentes.</p>
+                </div>
+                <div class="card" style="border-top-color: #ff4747;">
+                    <h2>Último Resultado</h2>
+                    <p id="flamengo-ultimo">Histórico de rodadas anteriores pendente de varredura.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- SALA 02: RELL SEAS -->
+        <section id="sala-rellseas" class="site-room">
+            <div class="card" style="border-top-color: #00a8ff;">
+                <div class="game-badge">CONEXÃO RELL GAMES</div>
+                <h2>Informações Técnicas - RELL Seas</h2>
+                <p><strong>RELL Seas</strong> é um dos jogos de RPG de Anime mais aguardados dentro da plataforma Roblox, desenvolvido pela equipe <strong>RELL Games</strong>.</p>
+                <button class="update-btn" onclick="atualizarRellSeas()">🔄 Sincronizar Devlogs</button>
+            </div>
+
+            <div class="card-container">
+                <div class="card" style="border-top-color: #00a8ff;">
+                    <h2>Sistemas de Jogo Confirmados</h2>
+                    <p id="rell-sistemas">• <strong>Customização Avançada:</strong> Árvores de habilidades complexas para cada estilo de luta e frutas.<br>• <strong>Navegação Realista:</strong> Navios customizáveis com física real de água.</p>
+                </div>
+                <div class="card" style="border-top-color: #00a8ff;">
+                    <h2>Últimos Status de Desenvolvimento</h2>
+                    <p id="rell-devlogs">Clique em "Sincronizar Devlogs" para obter os boletins confidenciais de produção mais recentes.</p>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- --- JAVASCRIPT --- -->
+    <script>
+        const configBtn = document.getElementById('configBtn');
+        const configPanel = document.getElementById('configPanel');
+        const themeToggle = document.getElementById('themeToggle');
+        const html = document.documentElement;
+        let usuarioLogado = ""; 
+
+        // Abrir/Fechar Painel Configurações
+        configBtn.addEventListener('click', () => configPanel.classList.toggle('active'));
+
+        themeToggle.addEventListener('click', () => {
+            const currentTheme = html.getAttribute('data-theme');
+            html.setAttribute('data-theme', currentTheme === 'light' ? 'dark' : 'light');
+        });
+
+        function changeColor(color) { html.setAttribute('data-accent', color); }
+
+        document.addEventListener('click', (e) => {
+            if (!configPanel.contains(e.target) && e.target !== configBtn) {
+                configPanel.classList.remove('active');
+            }
+        });
+
+        // --- NAVEGAÇÃO DE SALAS PRINCIPAIS ---
+        function abrirSala(nomeSala, elementoBotao) {
+            document.querySelectorAll('.site-room').forEach(sala => sala.classList.remove('active'));
+            document.querySelectorAll('.room-btn').forEach(btn => btn.classList.remove('active'));
+            
+            document.getElementById(`sala-${nomeSala}`).classList.add('active');
+            if(elementoBotao) {
+                elementoBotao.classList.add('active');
+            }
+        }
+
+        // --- SISTEMA DE ATUALIZAÇÃO: JOGOS DO FLAMENGO ---
+        function atualizarJogosFlamengo() {
+            const proximoBox = document.getElementById('flamengo-proximo');
+            const ultimoBox = document.getElementById('flamengo-ultimo');
+
+            proximoBox.innerText = "Buscando dados no satélite...";
+            ultimoBox.innerText = "Varrendo banco de dados esportivos...";
+
+            setTimeout(() => {
+                const proximosJogos = [
+                    "Flamengo vs Fluminense - Maracanã (Próximo Domingo, às 16:00h) - Campeonato Brasileiro",
+                    "Flamengo vs Palmeiras - Allianz Parque (Quarta-feira, às 21:45h) - Copa do Brasil",
+                    "Flamengo vs Peñarol - Maracanã (Quinta-feira, às 19:00h) - Conmebol Libertadores"
+                ];
+
+                const ultimosResultados = [
+                    "Flamengo 2 x 0 Vasco - Gols de Pedro e Arrascaeta (Série A)",
+                    "Flamengo 3 x 1 Atlético-MG - Domínio total no Maracanã",
+                    "Botafogo 1 x 2 Flamengo - Vitória importante em clássico fora de casa"
+                ];
+
+                const randProx = proximosJogos[Math.floor(Math.random() * proximosJogos.length)];
+                const randUlt = ultimosResultados[Math.floor(Math.random() * ultimosResultados.length)];
+
+                proximoBox.innerHTML = `<strong>Partida Agendada:</strong><br>${randProx}`;
+                ultimoBox.innerHTML = `<strong>Placar Recente:</strong><br>${randUlt}`;
+
+                alert("Dados de futebol do Flamengo updated com sucesso!");
+            }, 800);
+        }
+
+        // --- SISTEMA DE ATUALIZAÇÃO: RELL SEAS ---
+        function atualizarRellSeas() {
+            const sistemasBox = document.getElementById('rell-sistemas');
+            const devlogsBox = document.getElementById('rell-devlogs');
+
+            sistemasBox.innerText = "Reconectando à RELL Games API...";
+            devlogsBox.innerText = "Baixando novos pacotes de logs...";
+
+            setTimeout(() => {
+                const novidadesSistemas = [
+                    "• <strong>Novas Shindo Fruits:</strong> Sistema de Haki integrado com 3 ramificações de evolução.<br>• <strong>Física do Mar Avançada:</strong> Ondas gigantes modulam dinamicamente o dano dos barcos.",
+                    "• <strong>Estilos de Espada Dupla:</strong> Adicionado suporte a combos aéreos com rastreamento de alvo.<br>• <strong>Sistema de Facções:</strong> Sistema de recompensas da Marinha vs Piratas completamente balanceado."
+                ];
+
+                const novidadesDevlogs = [
+                    "• <strong>Devlog #14:</strong> Mapa otimizado em 40% para aparelhos mobile mais antigos. Testes de estresse concluídos.<br>• <strong>Códigos Alpha:</strong> Preparação de servidores para chaves de acesso fechadas neste mês.",
+                    "• <strong>Devlog #15:</strong> Animações dos chefes lendários da Grand Line finalizadas. Inteligência Artificial do boss do Mar corrigida.<br>• <strong>Lançamento:</strong> Polimento fino de texturas e preparação dos trailers de gameplay oficiais."
+                ];
+
+                sistemasBox.innerHTML = novidadesSistemas[Math.floor(Math.random() * novidadesSistemas.length)];
+                devlogsBox.innerHTML = novidadesDevlogs[Math.floor(Math.random() * novidadesDevlogs.length)];
+
+                alert("Informações e novidades do Rell Seas atualizadas com sucesso!");
+            }, 800);
+        }
+
+        // --- SISTEMA DE NAVEGAÇÃO DE ACESSO (LOGIN) ---
+        function mudarSalaAuth(sala) {
+            const authMenu = document.getElementById('authMenu');
+            const loginRoom = document.getElementById('loginRoom');
+            const registerRoom = document.getElementById('registerRoom');
+            const introTitle = document.getElementById('introTitle');
+
+            authMenu.style.display = 'none';
+            loginRoom.style.display = 'none';
+            registerRoom.style.display = 'none';
+
+            if (sala === 'login') {
+                introTitle.innerText = "Sala de Login";
+                loginRoom.style.display = 'block';
+            } else if (sala === 'register') {
+                introTitle.innerText = "Sala de Cadastro";
+                registerRoom.style.display = 'block';
+            } else {
+                introTitle.innerText = "Acesso Restrito";
+                authMenu.style.display = 'flex';
+            }
+        }
+
+        function registrarConta() {
+            const user = document.getElementById('regUser').value.trim();
+            const pass = document.getElementById('regPass').value.trim();
+            const msg = document.getElementById('regMsg');
+
+            if (!user || !pass) {
+                msg.style.color = '#ff4747'; msg.innerText = "Preencha todos os campos!"; return;
+            }
+
+            let bancoDeDados = JSON.parse(localStorage.getItem('banco_usuarios')) || {};
+
+            if (bancoDeDados[user]) {
+                msg.style.color = '#ff4747'; msg.innerText = "Usuário já cadastrado!";
+            } else {
+                bancoDeDados[user] = { senha: pass, nomeExibicao: user, fotoPerfil: "" };
+                localStorage.setItem('banco_usuarios', JSON.stringify(bancoDeDados));
+                msg.style.color = 'var(--accent-color)'; msg.innerText = "Conta criada! Redirecionando...";
+                document.getElementById('regUser').value = ''; document.getElementById('regPass').value = '';
+                setTimeout(() => { msg.innerText = ""; mudarSalaAuth('login'); }, 1200);
+            }
+        }
+
+        function fazerLogin() {
+            const user = document.getElementById('logUser').value.trim();
+            const pass = document.getElementById('logPass').value.trim();
+            const msg = document.getElementById('logMsg');
+            const introTitle = document.getElementById('introTitle');
+            const loginRoom = document.getElementById('loginRoom');
+            const introOverlay = document.getElementById('introOverlay');
+
+            let bancoDeDados = JSON.parse(localStorage.getItem('banco_usuarios')) || {};
+
+            if (bancoDeDados[user] && (bancoDeDados[user] === pass || bancoDeDados[user].senha === pass)) {
+                msg.style.color = 'var(--accent-color)'; msg.innerText = "Autenticado!";
+                usuarioLogado = user; 
+                carregarDadosDoPerfil();
+                loginRoom.style.display = 'none';
+                introTitle.innerText = "Carregando...";
+                introTitle.classList.add('loading-active');
+                setTimeout(() => { introOverlay.classList.add('unlocked'); }, 1500);
+            } else {
+                msg.style.color = '#ff4747'; msg.innerText = "Usuário ou senha incorretos.";
+            }
+        }
+
+        // --- GESTÃO DE PERFIL ---
+        function triggerFileSelect() { document.getElementById('profileInput').click(); }
+        
+        function uploadFoto(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) { document.getElementById('profileDisplay').src = e.target.result; };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function salvarPerfil() {
+            if (!usuarioLogado) return;
+            let bancoDeDados = JSON.parse(localStorage.getItem('banco_usuarios')) || {};
+            const novoNome = document.getElementById('profileNameInput').value.trim();
+            const novaFoto = document.getElementById('profileDisplay').src;
+
+            if (!novoNome) { alert("O nome não pode ficar vazio!"); return; }
+
+            bancoDeDados[usuarioLogado].nomeExibicao = novoNome;
+            bancoDeDados[usuarioLogado].fotoPerfil = novaFoto;
+            localStorage.setItem('banco_usuarios', JSON.stringify(bancoDeDados));
+            alert("Perfil atualizado com sucesso!");
+        }
+
+        function carregarDadosDoPerfil() {
+            let bancoDeDados = JSON.parse(localStorage.getItem('banco_usuarios')) || {};
+            const dadosUser = bancoDeDados[usuarioLogado];
+            if (dadosUser && typeof dadosUser === 'object') {
+                document.getElementById('profileNameInput').value = dadosUser.nomeExibicao || usuarioLogado;
+                if (dadosUser.fotoPerfil) document.getElementById('profileDisplay').src = dadosUser.fotoPerfil;
+            }
+        }
+
+        function apagarConta() {
+            if (!usuarioLogado) return;
+            if (confirm(`⚠️ Excluir permanentemente a conta [${usuarioLogado}]?`)) {
+                let bancoDeDados = JSON.parse(localStorage.getItem('banco_usuarios')) || {};
+                delete bancoDeDados[usuarioLogado];
+                localStorage.setItem('banco_usuarios', JSON.stringify(bancoDeDados));
+                window.location.reload();
+            }
+        }
+    </script>
+</body>
+</html>
